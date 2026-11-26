@@ -1,0 +1,133 @@
+# Builds the episode-requests version of the Jellyfin plugin and publishes it as a GitHub release
+# with a Jellyfin plugin repository manifest. Add this URL in Jellyfin under
+# Dashboard > Plugins > Repositories:
+#   https://github.com/Freakadude/Moonfin-Plugin/releases/latest/download/manifest.json
+name: Episode requests release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/episode-requests]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: episode-requests-release
+  cancel-in-progress: false
+
+env:
+  # The upstream release this branch is based on. Its package supplies the Moonfin web app
+  # (the frontend folder), which is built in the Moonfin-Core repo, not here.
+  UPSTREAM_TAG: "3.1.1"
+  UPSTREAM_ZIP: "Moonfin.Server-3.1.1.0.zip"
+  TARGET_ABI: "10.10.0.0"
+  PLUGIN_GUID: "8c5d0e91-4f2a-4b6d-9e3f-1a7c8d9e0f2b"
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Version
+        id: meta
+        run: |
+          # Every run gets a higher version, so Jellyfin offers it as an update.
+          VERSION="3.1.90.${{ github.run_number }}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "zip=Moonfin.Server-$VERSION.zip" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test
+        run: dotnet test Jellyfin/tests/Moonfin.Server.Tests/Moonfin.Server.Tests.csproj -c Release
+
+      - name: Build plugin
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          dotnet publish Jellyfin/backend/Moonfin.Server.csproj -c Release \
+            -o publish \
+            -p:Version="$VERSION" -p:AssemblyVersion="$VERSION" -p:FileVersion="$VERSION"
+          dotnet run --project Jellyfin/tools/verify-plugin/VerifyPlugin.csproj -c Release -- publish/Moonfin.Server.dll
+
+      - name: Take the web app from the upstream release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$UPSTREAM_TAG" -R Moonfin-Client/Plugin -p "$UPSTREAM_ZIP" -D upstream
+          unzip -q "upstream/$UPSTREAM_ZIP" 'frontend/*' -d upstream/extracted
+          test -f upstream/extracted/frontend/index.html
+
+      - name: Package
+        id: package
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          ZIP="${{ steps.meta.outputs.zip }}"
+          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          mkdir -p package
+          cp publish/Moonfin.Server.dll publish/SharpCompress.dll package/
+          cp -R upstream/extracted/frontend package/frontend
+
+          jq -n \
+            --arg guid "$PLUGIN_GUID" --arg version "$VERSION" --arg abi "$TARGET_ABI" --arg ts "$TIMESTAMP" \
+            '{
+              category: "General",
+              changelog: "Episode requests build, based on upstream \(env.UPSTREAM_TAG).",
+              description: "Moonbase with single-episode requests to Sonarr (personal build).",
+              guid: $guid,
+              name: "Moonbase",
+              overview: "Moonfin server plugin for Jellyfin, with episode requests",
+              owner: "Freakadude",
+              targetAbi: $abi,
+              timestamp: $ts,
+              version: $version,
+              status: "Active",
+              autoUpdate: true,
+              assemblies: ["Moonfin.Server.dll", "SharpCompress.dll"]
+            }' > package/meta.json
+
+          (cd package && zip -qr "../$ZIP" .)
+          CHECKSUM=$(md5sum "$ZIP" | awk '{print toupper($1)}')
+
+          jq -n \
+            --arg guid "$PLUGIN_GUID" --arg version "$VERSION" --arg abi "$TARGET_ABI" \
+            --arg checksum "$CHECKSUM" --arg ts "$TIMESTAMP" \
+            --arg url "https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/$ZIP" \
+            --arg sha "${GITHUB_SHA::7}" \
+            '[{
+              guid: $guid,
+              name: "Moonbase",
+              overview: "Moonfin server plugin for Jellyfin, with episode requests",
+              description: "Moonbase with single-episode requests to Sonarr. Personal build of the Moonfin-Client/Plugin project.",
+              owner: "Freakadude",
+              category: "General",
+              imageUrl: "https://raw.githubusercontent.com/Moonfin-Client/Plugin/master/Jellyfin/backend/assets/logo.png",
+              versions: [{
+                version: $version,
+                changelog: "Episode requests build \($sha), based on upstream \(env.UPSTREAM_TAG).",
+                targetAbi: $abi,
+                sourceUrl: $url,
+                checksum: $checksum,
+                timestamp: $ts,
+                dependencies: []
+              }]
+            }]' > manifest.json
+
+          cat manifest.json
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.meta.outputs.tag }}" \
+            "${{ steps.meta.outputs.zip }}" manifest.json \
+            --target "$GITHUB_SHA" \
+            --title "Moonbase ${{ steps.meta.outputs.version }} (episode requests)" \
+            --notes "Personal build of Moonbase with single-episode requests to Sonarr, based on upstream ${UPSTREAM_TAG}. Jellyfin repository URL: https://github.com/${{ github.repository }}/releases/latest/download/manifest.json" \
+            --latest
