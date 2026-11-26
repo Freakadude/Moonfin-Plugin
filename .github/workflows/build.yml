@@ -1,8 +1,9 @@
 name: Build
 
 on:
+  workflow_dispatch:
   push:
-    branches: [master]
+    branches: [master, "feature/**"]
   pull_request:
     branches: [master]
 
@@ -168,7 +169,7 @@ jobs:
           cat > jellyfin-release/meta.json <<EOF
           {
             "category": "General",
-            "changelog": "",
+            "changelog": "Episode requests build (fork of upstream 3.1.1).",
             "description": "Moonbase is the Moonfin server plugin for Jellyfin, powering settings sync, the Moonfin Web app at /Moonfin/Web/, a built-in theme editor with custom theme APIs, media bar and ratings integrations, and Seerr proxy/SSO with admin defaults and broadcasts across Moonfin clients.",
             "guid": "${PLUGIN_GUID}",
             "name": "Moonbase",
@@ -178,7 +179,7 @@ jobs:
             "timestamp": "${TIMESTAMP}",
             "version": "${VERSION}",
             "status": "Active",
-            "autoUpdate": true,
+            "autoUpdate": false,
             "assemblies": ["Moonfin.Server.dll", "SharpCompress.dll"]
           }
           EOF

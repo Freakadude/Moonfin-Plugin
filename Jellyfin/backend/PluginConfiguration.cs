@@ -84,6 +84,12 @@ public class PluginConfiguration : BasePluginConfiguration, IGamesConfig
     public int StuckDownloadStalledHours { get; set; } = 6;
 
     /// <summary>
+    /// Lets Jellyfin admins request single missing episodes straight from Sonarr. The Sonarr is the
+    /// one set up in Seerr, so this needs Seerr turned on.
+    /// </summary>
+    public bool EpisodeRequestsEnabled { get; set; } = true;
+
+    /// <summary>
     /// Server-wide MDBList API key shared with all users.
     /// Users who set their own key will use that instead.
     /// </summary>

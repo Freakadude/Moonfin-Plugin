@@ -2198,6 +2198,22 @@
                     </div>
 
                     <div class="verticalSection">
+                        <h3 class="sectionTitle">Episode requests</h3>
+                        <div class="checkboxContainer">
+                            <label>
+                                <input type="checkbox" id="EpisodeRequestsEnabled" is="emby-checkbox" />
+                                <span>Let admins request single missing episodes from Sonarr</span>
+                            </label>
+                            <div class="fieldDescription">
+                                Shows the episodes Sonarr knows about but Jellyfin doesn't have, and lets Jellyfin admins request
+                                them one at a time or per season. Each request rescans the series in Sonarr first, then searches
+                                only the chosen episodes. Uses the Sonarr set up in Seerr, so it needs Seerr turned on above and an
+                                admin signed in to Seerr.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
                         <h3 class="sectionTitle">Stuck downloads</h3>
                         <div class="checkboxContainer">
                             <label>
@@ -11392,6 +11408,7 @@
                     document.querySelector('#CalendarDaysAhead').value = config.CalendarDaysAhead != null ? config.CalendarDaysAhead : 90;
                     document.querySelector('#CalendarCacheMinutes').value = config.CalendarCacheMinutes != null ? config.CalendarCacheMinutes : 5;
                     document.querySelector('#StuckDownloadNotify').checked = config.StuckDownloadNotify === true;
+                    document.querySelector('#EpisodeRequestsEnabled').checked = config.EpisodeRequestsEnabled !== false;
                     document.querySelector('#StuckDownloadStalledHours').value = config.StuckDownloadStalledHours != null ? config.StuckDownloadStalledHours : 6;
                     loadWebhookProvisioningStatus();
                     document.querySelector('#PushRelayEnabled').checked = config.PushRelayEnabled !== false;
@@ -12334,6 +12351,7 @@
                         config.CalendarDaysAhead = wholeNumberIn(document.querySelector('#CalendarDaysAhead').value, 0, 730, 90);
                         config.CalendarCacheMinutes = wholeNumberIn(document.querySelector('#CalendarCacheMinutes').value, 0, 1440, 5);
                         config.StuckDownloadNotify = document.querySelector('#StuckDownloadNotify').checked;
+                        config.EpisodeRequestsEnabled = document.querySelector('#EpisodeRequestsEnabled').checked;
                         config.StuckDownloadStalledHours = wholeNumberIn(document.querySelector('#StuckDownloadStalledHours').value, 1, 168, 6);
                         config.PushRelayEnabled = document.querySelector('#PushRelayEnabled').checked;
                         config.PushRelayUrl = document.querySelector('#PushRelayUrl').value || 'https://push.moonfin.io/send';

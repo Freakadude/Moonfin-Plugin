@@ -1038,6 +1038,18 @@ public class SeerrSessionService
         return ToProxyResponse(await ArrQueue.RemoveAsync(ArrSender(service, server, cancellationToken), isSonarr, queueId));
     }
 
+    /// <summary>
+    /// A sender for the default Sonarr as Seerr has it, for the episode request endpoints. The API
+    /// key stays inside the sender. Null with an error when there's no admin session or Sonarr.
+    /// </summary>
+    public async Task<(ArrSend? Send, SeerrProxyResponse? Error)> GetSonarrSenderAsync(CancellationToken cancellationToken = default)
+    {
+        var (server, error) = await ResolveArrServerAsync("sonarr", isSonarr: true);
+        return server == null
+            ? (null, QueueError(error!))
+            : (ArrSender("sonarr", server, cancellationToken), null);
+    }
+
     private ArrSend ArrSender(string service, ArrServerConnection server, CancellationToken cancellationToken) =>
         async (method, pathAndQuery, body) =>
         {

@@ -155,6 +155,10 @@ public class MoonfinController : ControllerBase
             CalendarDaysAhead = Math.Max(0, config?.CalendarDaysAhead ?? 90),
             CalendarReminders = true,
             ArrQueueAvailable = config?.SeerrEnabled == true && !string.IsNullOrEmpty(config.GetEffectiveSeerrUrl()),
+            EpisodeRequestsAvailable = config?.EpisodeRequestsEnabled == true
+                && config.SeerrEnabled
+                && !string.IsNullOrEmpty(config.GetEffectiveSeerrUrl())
+                && this.IsAdminFromClaims(),
             SocketRelay = config?.EnableSocketRelay ?? false,
             PushSupported = config?.PushEnabled ?? false,
             DefaultSettings = _settingsService.AdminDefaultsFor(profile)
@@ -1926,6 +1930,13 @@ public class MoonfinPingResponse
     /// </summary>
     [JsonPropertyName("arrQueueAvailable")]
     public bool? ArrQueueAvailable { get; set; }
+
+    /// <summary>
+    /// True when this plugin has the Sonarr/Episodes endpoints, they're turned on, and the signed-in
+    /// user is a Jellyfin admin, the only users who may request single episodes.
+    /// </summary>
+    [JsonPropertyName("episodeRequestsAvailable")]
+    public bool? EpisodeRequestsAvailable { get; set; }
 
     /// <summary>
     /// True when the server can deliver push right now, through its own service account or the
