@@ -119,8 +119,17 @@ public class EpisodeRequestController : ControllerBase
         return null;
     }
 
+    /// <summary>The series an id names. A season's or an episode's id is taken to mean its series.</summary>
     private Series? FindSeries(Guid id) =>
-        id == Guid.Empty ? null : _libraryManager.GetItemById(id) as Series;
+        id == Guid.Empty
+            ? null
+            : _libraryManager.GetItemById(id) switch
+            {
+                Series series => series,
+                Season season => season.Series,
+                Episode episode => episode.Series,
+                _ => null
+            };
 
     private static SonarrSeriesKey KeyOf(Series series) =>
         new(PositiveInt(series.GetProviderId(MediaBrowser.Model.Entities.MetadataProvider.Tvdb)), PositiveInt(series.GetProviderId(MediaBrowser.Model.Entities.MetadataProvider.Tmdb)));
