@@ -123,7 +123,7 @@ public class EpisodeRequestController : ControllerBase
         id == Guid.Empty ? null : _libraryManager.GetItemById(id) as Series;
 
     private static SonarrSeriesKey KeyOf(Series series) =>
-        new(PositiveInt(series.GetProviderId(MetadataProvider.Tvdb)), PositiveInt(series.GetProviderId(MetadataProvider.Tmdb)));
+        new(PositiveInt(series.GetProviderId(MediaBrowser.Model.Entities.MetadataProvider.Tvdb)), PositiveInt(series.GetProviderId(MediaBrowser.Model.Entities.MetadataProvider.Tmdb)));
 
     /// <summary>The series' episodes that have a file in Jellyfin, across every season.</summary>
     private List<LibraryEpisode> LibraryEpisodes(Series series)
@@ -144,7 +144,7 @@ public class EpisodeRequestController : ControllerBase
                 e.ParentIndexNumber,
                 e.IndexNumber,
                 e.IndexNumberEnd,
-                PositiveInt(e.GetProviderId(MetadataProvider.Tvdb))))
+                PositiveInt(e.GetProviderId(MediaBrowser.Model.Entities.MetadataProvider.Tvdb))))
             .ToList();
     }
 
