@@ -134,6 +134,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // Sonarr/Episodes routes for their own Jellyfin and Sonarr rescans.
         serviceCollection.AddSingleton<SeriesResyncService>();
         serviceCollection.AddHostedService(provider => provider.GetRequiredService<SeriesResyncService>());
+        // This build updates itself from upstream: tells admins about a new version and
+        // restarts Jellyfin at night when a plugin update is waiting.
+        serviceCollection.AddHostedService<EpisodeRequestsMaintenanceService>();
         serviceCollection.AddSingleton(_ => new CalendarReminderStore(
             Path.Combine(MoonfinPlugin.ResolveDataFolderPath(), "calendar-reminders"),
             new JellyfinStateFile()));

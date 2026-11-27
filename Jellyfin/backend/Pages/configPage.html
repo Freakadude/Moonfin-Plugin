@@ -2211,6 +2211,21 @@
                                 admin signed in to Seerr.
                             </div>
                         </div>
+                        <div class="checkboxContainer">
+                            <label>
+                                <input type="checkbox" id="NightlyRestartForUpdates" is="emby-checkbox" />
+                                <span>Restart Jellyfin at night to finish plugin updates</span>
+                            </label>
+                            <div class="fieldDescription">
+                                Jellyfin installs plugin updates on its own but only loads them after a restart. With this on,
+                                Moonbase restarts Jellyfin at the hour below when an update is waiting and nobody is watching
+                                anything. If someone is, it tries again the next night.
+                            </div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="NightlyRestartHour">Restart hour (server time, 0 to 23)</label>
+                            <input type="number" id="NightlyRestartHour" is="emby-input" min="0" max="23" step="1" />
+                        </div>
                     </div>
 
                     <div class="verticalSection">
@@ -11409,6 +11424,8 @@
                     document.querySelector('#CalendarCacheMinutes').value = config.CalendarCacheMinutes != null ? config.CalendarCacheMinutes : 5;
                     document.querySelector('#StuckDownloadNotify').checked = config.StuckDownloadNotify === true;
                     document.querySelector('#EpisodeRequestsEnabled').checked = config.EpisodeRequestsEnabled !== false;
+                    document.querySelector('#NightlyRestartForUpdates').checked = config.NightlyRestartForUpdates !== false;
+                    document.querySelector('#NightlyRestartHour').value = config.NightlyRestartHour ?? 4;
                     document.querySelector('#StuckDownloadStalledHours').value = config.StuckDownloadStalledHours != null ? config.StuckDownloadStalledHours : 6;
                     loadWebhookProvisioningStatus();
                     document.querySelector('#PushRelayEnabled').checked = config.PushRelayEnabled !== false;
@@ -12352,6 +12369,8 @@
                         config.CalendarCacheMinutes = wholeNumberIn(document.querySelector('#CalendarCacheMinutes').value, 0, 1440, 5);
                         config.StuckDownloadNotify = document.querySelector('#StuckDownloadNotify').checked;
                         config.EpisodeRequestsEnabled = document.querySelector('#EpisodeRequestsEnabled').checked;
+                        config.NightlyRestartForUpdates = document.querySelector('#NightlyRestartForUpdates').checked;
+                        config.NightlyRestartHour = Math.min(23, Math.max(0, parseInt(document.querySelector('#NightlyRestartHour').value, 10) || 4));
                         config.StuckDownloadStalledHours = wholeNumberIn(document.querySelector('#StuckDownloadStalledHours').value, 1, 168, 6);
                         config.PushRelayEnabled = document.querySelector('#PushRelayEnabled').checked;
                         config.PushRelayUrl = document.querySelector('#PushRelayUrl').value || 'https://push.moonfin.io/send';

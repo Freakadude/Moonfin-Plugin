@@ -90,6 +90,18 @@ public class PluginConfiguration : BasePluginConfiguration, IGamesConfig
     public bool EpisodeRequestsEnabled { get; set; } = true;
 
     /// <summary>
+    /// Restarts Jellyfin at night when an installed plugin update is waiting for a restart and
+    /// nobody is watching anything, so automatic updates of this build take effect on their own.
+    /// </summary>
+    public bool NightlyRestartForUpdates { get; set; } = true;
+
+    /// <summary>The hour (server time, 0 to 23) for <see cref="NightlyRestartForUpdates"/>.</summary>
+    public int NightlyRestartHour { get; set; } = 4;
+
+    /// <summary>The Moonbase version that last started, so a new one can tell admins it's running.</summary>
+    public string? EpisodeRequestsLastVersion { get; set; }
+
+    /// <summary>
     /// Server-wide MDBList API key shared with all users.
     /// Users who set their own key will use that instead.
     /// </summary>
