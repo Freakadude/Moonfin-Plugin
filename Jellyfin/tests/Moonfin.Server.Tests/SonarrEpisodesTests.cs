@@ -305,6 +305,36 @@ public class SonarrEpisodesTests
     }
 
     [Fact]
+    public async Task AStartedRescanDoesNotWaitForSonarr()
+    {
+        var arr = RequestArr();
+
+        Assert.True(await SonarrEpisodes.StartRescanAsync(arr.Send, Key));
+
+        Assert.Single(arr.Bodies);
+        Assert.Contains("\"name\":\"RescanSeries\"", arr.Bodies[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("api/v3/command/50", arr.Requested);
+    }
+
+    [Fact]
+    public async Task NoRescanIsStartedWhileOneIsRunning()
+    {
+        var arr = RequestArr(commands: """[{"id":60,"name":"RescanSeries","status":"started","body":{"seriesId":5}}]""");
+
+        Assert.False(await SonarrEpisodes.StartRescanAsync(arr.Send, Key));
+        Assert.Empty(arr.Bodies);
+    }
+
+    [Fact]
+    public async Task NoRescanIsStartedForASeriesSonarrDoesNotHave()
+    {
+        var arr = new FakeArr().On("api/v3/series?tvdbId=81189", "[]").On("api/v3/series", "[]");
+
+        Assert.False(await SonarrEpisodes.StartRescanAsync(arr.Send, Key));
+        Assert.Empty(arr.Bodies);
+    }
+
+    [Fact]
     public async Task ARequestForASeriesSonarrDoesNotHaveIs404()
     {
         var arr = new FakeArr().On("api/v3/series?tvdbId=81189", "[]").On("api/v3/series", "[]");

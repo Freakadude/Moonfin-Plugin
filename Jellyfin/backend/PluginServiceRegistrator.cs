@@ -130,6 +130,10 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // Auto-register the Seerr webhook shortly after startup when an admin session exists.
         serviceCollection.AddHostedService<SeerrProvisioningStartupService>();
         serviceCollection.AddHostedService<NewMediaNotifier>();
+        // Episode requests: rescans Sonarr when Jellyfin deletes an episode, and is shared with the
+        // Sonarr/Episodes routes for their own Jellyfin and Sonarr rescans.
+        serviceCollection.AddSingleton<SeriesResyncService>();
+        serviceCollection.AddHostedService(provider => provider.GetRequiredService<SeriesResyncService>());
         serviceCollection.AddSingleton(_ => new CalendarReminderStore(
             Path.Combine(MoonfinPlugin.ResolveDataFolderPath(), "calendar-reminders"),
             new JellyfinStateFile()));

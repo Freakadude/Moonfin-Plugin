@@ -241,6 +241,27 @@ public static class SonarrEpisodes
         return Json(200, answer);
     }
 
+    /// <summary>
+    /// Starts a disk rescan of the series in Sonarr without waiting for it, so a file deleted
+    /// outside Sonarr stops counting as on disk. Nothing is started when Sonarr doesn't have the
+    /// series or a rescan of it is already running. True when one was started.
+    /// </summary>
+    public static async Task<bool> StartRescanAsync(ArrSend send, SonarrSeriesKey key)
+    {
+        var (series, error) = await ResolveSeriesAsync(send, key).ConfigureAwait(false);
+        if (error != null || series == null) return false;
+        var seriesId = Int(series["id"])!.Value;
+
+        var (commands, _) = await ReadArrayAsync(send, "api/v3/command").ConfigureAwait(false);
+        if (commands != null && RescanCommandId(commands, seriesId) != null) return false;
+
+        var started = await send(
+            HttpMethod.Post,
+            "api/v3/command",
+            JsonSerializer.SerializeToUtf8Bytes(new { name = "RescanSeries", seriesId })).ConfigureAwait(false);
+        return started.Ok;
+    }
+
     /// <summary>Runs a disk rescan of the series and waits for it. Null when it finished.</summary>
     private static async Task<ArrAnswer?> RescanAsync(ArrSend send, int seriesId, Func<TimeSpan, Task> delay, TimeSpan timeout, Action<string>? log)
     {
