@@ -17,10 +17,14 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The upstream release this branch is based on. Its package supplies the Moonfin web app
-  # (the frontend folder), which is built in the Moonfin-Core repo, not here.
+  # The upstream release this branch is based on, for the release notes.
   UPSTREAM_TAG: "3.1.1"
-  UPSTREAM_ZIP: "Moonfin.Server-3.1.1.0.zip"
+  # Moonfin Web, served at /Moonfin/Web/, is built from the app fork's episode-requests branch
+  # so the browser version has the feature too. After changing that branch, run this workflow
+  # again (Actions > Episode requests release > Run workflow) to ship the new web app.
+  APP_REPO: "Freakadude/Moonfin-Core"
+  APP_REF: "feature/episode-requests"
+  FLUTTER_VERSION: "3.47.2"
   TARGET_ABI: "10.10.0.0"
   PLUGIN_GUID: "8c5d0e91-4f2a-4b6d-9e3f-1a7c8d9e0f2b"
 
@@ -56,13 +60,48 @@ jobs:
             -p:Version="$VERSION" -p:AssemblyVersion="$VERSION" -p:FileVersion="$VERSION"
           dotnet run --project Jellyfin/tools/verify-plugin/VerifyPlugin.csproj -c Release -- publish/Moonfin.Server.dll
 
-      - name: Take the web app from the upstream release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check out the app fork
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ env.APP_REPO }}
+          ref: ${{ env.APP_REF }}
+          path: app
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Build Moonfin Web
+        id: web
+        working-directory: app
         run: |
-          gh release download "$UPSTREAM_TAG" -R Moonfin-Client/Plugin -p "$UPSTREAM_ZIP" -D upstream
-          unzip -q "upstream/$UPSTREAM_ZIP" 'frontend/*' -d upstream/extracted
-          test -f upstream/extracted/frontend/index.html
+          # The same build as upstream's build-web-plugin.sh.
+          flutter pub get
+          flutter build web --wasm --release --no-web-resources-cdn --base-href "/Moonfin/Web/"
+          bash scripts/fetch-web-fonts.sh build/web
+
+          mkdir -p ../frontend
+          cp -R build/web/. ../frontend/
+          # Moonbase serves config.json itself.
+          rm -f ../frontend/config.json
+          rm -rf ../frontend/theme
+          cp -R web/theme ../frontend/theme
+
+          APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d'+' -f1 | tr -d '[:space:]')
+          cat > ../frontend/build-manifest.json <<EOF
+          {
+            "schemaVersion": 1,
+            "version": "$APP_VERSION",
+            "commit": "$(git rev-parse HEAD)",
+            "ref": "$APP_REF",
+            "flutterVersion": "$FLUTTER_VERSION",
+            "baseHref": "/Moonfin/Web/",
+            "buildTime": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          test -f ../frontend/index.html
+          echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Package
         id: package
@@ -72,7 +111,7 @@ jobs:
           TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
           mkdir -p package
           cp publish/Moonfin.Server.dll publish/SharpCompress.dll package/
-          cp -R upstream/extracted/frontend package/frontend
+          cp -R frontend package/frontend
 
           jq -n \
             --arg guid "$PLUGIN_GUID" --arg version "$VERSION" --arg abi "$TARGET_ABI" --arg ts "$TIMESTAMP" \
