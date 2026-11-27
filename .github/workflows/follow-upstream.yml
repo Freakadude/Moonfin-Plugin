@@ -1,0 +1,62 @@
+# Every day, moves the personal episode-requests build of the Moonbase plugin onto the latest
+# official release, checks it and publishes it, or opens an issue when it can't (see
+# .github/scripts/follow-upstream.sh). Needs the AUTOMATION_TOKEN secret.
+name: Follow upstream releases
+
+on:
+  schedule:
+    - cron: '30 5 * * *' # daily, 05:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: follow-upstream
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Check the token
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+          ISSUE_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$GH_TOKEN" ]; then exit 0; fi
+          title="⚠ Action needed: the automation token is missing"
+          if ! GH_TOKEN="$ISSUE_TOKEN" gh issue list -R "$GITHUB_REPOSITORY" --state all --limit 200 --json title -q '.[].title' | grep -Fxq "$title"; then
+            GH_TOKEN="$ISSUE_TOKEN" gh issue create -R "$GITHUB_REPOSITORY" --title "$title" \
+              --body "The daily update check needs the AUTOMATION_TOKEN secret (Settings → Secrets and variables → Actions). Until it's there, nothing updates automatically."
+          fi
+          exit 1
+
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.AUTOMATION_TOKEN }}
+
+      - name: Keep the script
+        run: cp .github/scripts/follow-upstream.sh "$RUNNER_TEMP/follow-upstream.sh"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Follow the official releases
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+          UPSTREAM: Moonfin-Client/Plugin
+          UPSTREAM_BRANCH: master
+          DEFAULT_BRANCH: master
+          FEATURE: feature/episode-requests
+          LABEL: Moonbase plugin
+          TEST_CMD: dotnet test Jellyfin/tests/Moonfin.Server.Tests/Moonfin.Server.Tests.csproj -c Release
+          FEATURE_WORDS: 'request(ing)? (an |single |individual |missing )?episodes?|episode requests?|single episodes?|individual episodes?'
+          FEATURE_CODE: '\bEpisodeSearch\b|Sonarr/Episodes'
+          AFTER_UPDATE: 'Jellyfin installs the new Moonbase within a day (or right away from Dashboard → Plugins), and Moonbase restarts Jellyfin at 04:00 when nobody is watching. After that, Moonfin shows admins a "Moonbase updated" message.'
+        run: bash "$RUNNER_TEMP/follow-upstream.sh"
