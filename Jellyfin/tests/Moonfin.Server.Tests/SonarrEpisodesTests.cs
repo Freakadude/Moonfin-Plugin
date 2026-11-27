@@ -282,6 +282,29 @@ public class SonarrEpisodesTests
     }
 
     [Fact]
+    public async Task AFileOnlySonarrHasIsSpottedForALibraryScan()
+    {
+        var onDiskOnly = await SonarrEpisodes.ReadSeasonAsync(SeasonArr().Send, Key, 1, library: [], Now);
+        var inLibrary = await SonarrEpisodes.ReadSeasonAsync(SeasonArr().Send, Key, 1, Library, Now);
+
+        Assert.True(SonarrEpisodes.HasFileJellyfinLacks(onDiskOnly.Body));
+        Assert.False(SonarrEpisodes.HasFileJellyfinLacks(inLibrary.Body));
+    }
+
+    [Fact]
+    public async Task ARequestOutcomeCanBeFoundAndAFieldAdded()
+    {
+        var answer = await SonarrEpisodes.RequestAsync(RequestArr().Send, Key, [101], library: [], Now, NoWait);
+
+        Assert.True(SonarrEpisodes.HasOutcome(answer.Body, "onDiskWaitingForJellyfin"));
+        Assert.False(SonarrEpisodes.HasOutcome(answer.Body, "searching"));
+        var marked = SonarrEpisodes.WithField(answer, "libraryRefreshQueued", true);
+        Assert.Equal(200, marked.StatusCode);
+        Assert.True((bool?)Json(marked)["libraryRefreshQueued"]);
+        Assert.Equal("onDiskWaitingForJellyfin", (string?)Json(marked)["results"]![0]!["outcome"]);
+    }
+
+    [Fact]
     public async Task ARequestForASeriesSonarrDoesNotHaveIs404()
     {
         var arr = new FakeArr().On("api/v3/series?tvdbId=81189", "[]").On("api/v3/series", "[]");

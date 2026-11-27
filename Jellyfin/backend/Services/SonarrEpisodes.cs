@@ -448,6 +448,30 @@ public static class SonarrEpisodes
         "api/v3/queue/details?seriesId=" + seriesId.ToString(CultureInfo.InvariantCulture);
 
     // ---------------------------------------------------------------------------------------
+    // Reading our own answers
+    // ---------------------------------------------------------------------------------------
+
+    /// <summary>Whether a season answer lists an episode Sonarr has a file for but Jellyfin doesn't.</summary>
+    public static bool HasFileJellyfinLacks(byte[]? seasonAnswer) =>
+        (ParseObject(seasonAnswer)?["episodes"] as JsonArray ?? new JsonArray())
+            .OfType<JsonObject>()
+            .Any(e => Bool(e["hasFile"]) == true && e["jellyfinId"] is null);
+
+    /// <summary>Whether a request answer has this outcome for any episode.</summary>
+    public static bool HasOutcome(byte[]? requestAnswer, string outcome) =>
+        (ParseObject(requestAnswer)?["results"] as JsonArray ?? new JsonArray())
+            .OfType<JsonObject>()
+            .Any(r => Is(Text(r["outcome"]), outcome));
+
+    /// <summary>The answer with one more true or false field at its top level.</summary>
+    public static ArrAnswer WithField(ArrAnswer answer, string name, bool value)
+    {
+        if (ParseObject(answer.Body) is not JsonObject body) return answer;
+        body[name] = value;
+        return Json(answer.StatusCode, body);
+    }
+
+    // ---------------------------------------------------------------------------------------
     // JSON helpers
     // ---------------------------------------------------------------------------------------
 

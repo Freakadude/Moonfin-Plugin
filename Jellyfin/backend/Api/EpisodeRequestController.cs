@@ -1,5 +1,8 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Mime;
+using MediaBrowser.Controller.Providers;
+using MediaBrowser.Model.IO;
 using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
@@ -25,17 +28,27 @@ namespace Moonfin.Server.Api;
 [Produces(MediaTypeNames.Application.Json)]
 public class EpisodeRequestController : ControllerBase
 {
+    // How long after asking Jellyfin to rescan a series it's asked again, at most.
+    private static readonly TimeSpan RefreshCooldown = TimeSpan.FromMinutes(2);
+    private static readonly ConcurrentDictionary<Guid, DateTime> LastRefresh = new();
+
     private readonly SeerrSessionService _sessionService;
     private readonly ILibraryManager _libraryManager;
+    private readonly IProviderManager _providerManager;
+    private readonly IFileSystem _fileSystem;
     private readonly ILogger<EpisodeRequestController> _logger;
 
     public EpisodeRequestController(
         SeerrSessionService sessionService,
         ILibraryManager libraryManager,
+        IProviderManager providerManager,
+        IFileSystem fileSystem,
         ILogger<EpisodeRequestController> logger)
     {
         _sessionService = sessionService;
         _libraryManager = libraryManager;
+        _providerManager = providerManager;
+        _fileSystem = fileSystem;
         _logger = logger;
     }
 
@@ -58,6 +71,11 @@ public class EpisodeRequestController : ControllerBase
         if (send == null) return SonarrUnavailable(error);
 
         var answer = await SonarrEpisodes.ReadSeasonAsync(send, KeyOf(series), season, LibraryEpisodes(series), DateTime.UtcNow);
+        if (answer.Ok && SonarrEpisodes.HasFileJellyfinLacks(answer.Body))
+        {
+            answer = SonarrEpisodes.WithField(answer, "libraryRefreshQueued", RefreshSeriesFiles(series));
+        }
+
         return Answer(answer);
     }
 
@@ -99,8 +117,38 @@ public class EpisodeRequestController : ControllerBase
         {
             _logger.LogWarning("Episode request for {SeriesId} failed with {Status}", seriesId, answer.StatusCode);
         }
+        else if (SonarrEpisodes.HasOutcome(answer.Body, "onDiskWaitingForJellyfin"))
+        {
+            answer = SonarrEpisodes.WithField(answer, "libraryRefreshQueued", RefreshSeriesFiles(series));
+        }
 
         return Answer(answer);
+    }
+
+    /// <summary>
+    /// Asks Jellyfin to scan the series' folder for new files, like "Scan for new and updated
+    /// files" on the series in Jellyfin's own menu. Only this series is scanned, and at most once
+    /// every couple of minutes. True when a scan was queued.
+    /// </summary>
+    private bool RefreshSeriesFiles(Series series)
+    {
+        var now = DateTime.UtcNow;
+        if (LastRefresh.TryGetValue(series.Id, out var last) && now - last < RefreshCooldown)
+        {
+            return false;
+        }
+
+        LastRefresh[series.Id] = now;
+        var options = new MetadataRefreshOptions(new DirectoryService(_fileSystem))
+        {
+            MetadataRefreshMode = MetadataRefreshMode.Default,
+            ImageRefreshMode = MetadataRefreshMode.Default,
+            ReplaceAllMetadata = false,
+            ReplaceAllImages = false,
+        };
+        _providerManager.QueueRefresh(series.Id, options, RefreshPriority.High);
+        _logger.LogInformation("Sonarr has a file Jellyfin lacks for {Series}; scanning the series for new files", series.Name);
+        return true;
     }
 
     private IActionResult? Unavailable()
